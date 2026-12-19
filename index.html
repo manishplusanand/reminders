@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#e2452b">
+<title>Reminders</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141210);--ink:light-dark(#1a1714,#f4efe9);--soft:light-dark(#f4f0eb,#221e1a);--mute:light-dark(#6b635b,#a89f95);--line:light-dark(#e6e0d8,#332d27);--acc:#e2452b;--accInk:#fff}
+@supports not (color:light-dark(#000,#fff)){:root{--bg:#fff;--ink:#1a1714;--soft:#f4f0eb;--mute:#6b635b;--line:#e6e0d8}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--acc);color:var(--accInk);padding:22px 16px 26px}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:38px;line-height:1.05;margin:0;font-weight:800}
+#now{margin:6px 0 0;opacity:.9}
+#counts{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+#counts span{background:rgba(255,255,255,.18);border-radius:999px;padding:6px 14px;font-weight:600}
+#alert{display:none;background:var(--ink);color:var(--bg);padding:14px 16px}
+#alert.on{display:block}
+#alert .wrap{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#alert b{flex:1 1 200px;font-size:18px}
+#alert button{min-height:44px;border-radius:10px;border:0;padding:0 16px;font-weight:600;background:var(--acc);color:var(--accInk);cursor:pointer}
+#alert button.ghost{background:transparent;border:1px solid currentColor;color:inherit}
+main{padding:18px 16px 40px}
+form{background:var(--soft);border-radius:16px;padding:16px;display:grid;gap:12px}
+form label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+input,select{font-size:16px;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);width:100%}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:420px){.row{grid-template-columns:1fr 1fr}.row label:last-child{grid-column:1/-1}}
+.btn{min-height:50px;border:0;border-radius:12px;background:var(--acc);color:var(--accInk);font-weight:800;font-size:17px;cursor:pointer}
+.say{display:flex;gap:8px}
+#mic{flex:none;width:52px;min-height:46px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:22px;cursor:pointer}
+#mic.on{background:var(--acc);border-color:var(--acc)}
+.hint{margin:-4px 0 0;font-size:14px;color:var(--mute)}
+.check{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink);font-weight:600}
+.check input{width:22px;min-height:22px;accent-color:var(--acc)}
+#quick{display:flex;gap:8px;flex-wrap:wrap}
+#quick button{min-height:40px;border-radius:999px;border:1px solid var(--line);background:var(--bg);padding:0 14px;cursor:pointer;font-size:14px}
+h2{font-size:22px;margin:28px 0 10px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+li .chk{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:transparent;cursor:pointer;display:grid;place-items:center}
+li .chk::after{content:"";width:18px;height:18px;border-radius:50%}
+li.done .chk{border-color:var(--acc)}li.done .chk::after{background:var(--acc)}
+li .t{flex:1}
+li .t b{display:block;font-weight:600;overflow-wrap:anywhere}
+li .t small{color:var(--mute);font-size:14px}
+li.late .t small{color:var(--acc);font-weight:600}
+li.done .t b{text-decoration:line-through;color:var(--mute)}
+li .cal,li .del{flex:none;width:44px;height:44px;border:0;background:transparent;color:var(--mute);font-size:22px;cursor:pointer;border-radius:10px}
+li .cal{font-size:20px}
+.empty{color:var(--mute);padding:14px 0}
+.note{color:var(--mute);font-size:13px;margin-top:28px}
+.small{margin-top:10px;margin-right:6px;min-height:44px;border:1px solid var(--line);background:transparent;border-radius:10px;padding:0 14px;cursor:pointer;color:var(--mute)}
+#calBox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);padding:16px;z-index:9}
+#calBox.on{display:grid;place-items:center}
+#calBox .card{background:var(--bg);border-radius:16px;padding:18px;max-width:420px;width:100%;display:grid;gap:10px}
+#calBox h3{margin:0;font-size:20px}
+#calBox p{margin:0;color:var(--mute);font-size:14px}
+#calBox .small{margin:0}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<h1>Reminders</h1>
+<p id="now"></p>
+<div id="counts"></div>
+</div></header>
+
+<div id="alert" role="alert"><div class="wrap"><b id="alertText"></b><button id="snooze" class="ghost">Snooze 10 min</button><button id="dismiss">Done</button></div></div>
+
+<main class="wrap">
+<form id="f">
+<label for="txt">What to remember</label>
+<div class="say"><input id="txt" placeholder="e.g. Call site engineer at 5 pm" autocomplete="off" required><button type="button" id="mic" hidden aria-label="Speak reminder">🎤</button></div>
+<p id="micHint" class="hint" hidden>Tap 🎤 and say it, e.g. "Call the office tomorrow at 6 pm". Speaking may need internet; typing always works.</p>
+<div class="row">
+<label>Date<input id="dt" type="date" required></label>
+<label>Time<input id="tm" type="time" required></label>
+<label>Repeat<select id="rep"><option value="">Once</option><option value="d">Daily</option><option value="w">Weekly</option></select></label>
+</div>
+<div id="quick"><button type="button" data-m="10">In 10 min</button><button type="button" data-m="60">In 1 hour</button><button type="button" data-m="tm">Tomorrow 9 am</button></div>
+<label class="check"><input type="checkbox" id="toCal" checked> Also add to phone calendar (rings even when this page is closed)</label>
+<label class="check" id="voiceRow" hidden><input type="checkbox" id="speakOn" checked> Read reminders aloud when they ring</label>
+<button class="btn" type="submit">Add reminder</button>
+</form>
+
+<h2>Upcoming</h2>
+<ul id="up"></ul>
+<h2>Done</h2>
+<ul id="dn"></ul>
+<button id="clear" class="small" type="button">Clear done</button>
+<button id="backup" class="small" type="button">Save backup</button>
+<button id="restoreBtn" class="small" type="button">Restore backup</button>
+<input id="restore" type="file" accept=".json,application/json" hidden>
+<p class="note">Works without internet. 📅 sends a reminder to your phone's calendar, so the phone rings even when this page is closed or the phone is asleep. Without 📅, the beep, vibration and voice work only while this page is open. Tap anywhere once so the sound can play.</p>
+</main>
+
+<div id="calBox" role="dialog" aria-modal="true" aria-labelledby="calTitle"><div class="card">
+<h3 id="calTitle">Add to phone calendar</h3>
+<p id="calWhat"></p>
+<button class="btn" id="calAndroid" type="button">Open phone calendar (Android)</button>
+<button class="small" id="calIcs" type="button">Download calendar file (.ics), then open it</button>
+<p>If the first button does nothing, use the second one: open the downloaded file and choose your Calendar app. Check that the event's alert is set to "At time of event".</p>
+<button class="small" id="calClose" type="button">Close</button>
+</div></div>
+
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+var KEY="reminders-offline-v1";
+var items=[],ringing=null,ac=null,calItem=null;
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function pad(n){return String(n).padStart(2,"0")}
+function ymd(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
+function hm(d){return pad(d.getHours())+":"+pad(d.getMinutes())}
+
+try{items=JSON.parse(localStorage.getItem(KEY)||"[]")}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){}}
+
+function fmt(ts){
+  var d=new Date(ts),t=new Date(),tm=new Date();tm.setDate(t.getDate()+1);
+  var time=d.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  if(ymd(d)===ymd(t))return "Today, "+time;
+  if(ymd(d)===ymd(tm))return "Tomorrow, "+time;
+  return d.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short"})+", "+time;
+}
+var repName={d:" · daily",w:" · weekly"};
+
+function row(it){
+  var late=!it.done&&it.at<Date.now();
+  return '<li class="'+(it.done?"done ":"")+(late?"late":"")+'" data-id="'+esc(it.id)+'">'+
+  '<button class="chk" aria-label="'+(it.done?"Mark not done":"Mark done")+'"></button>'+
+  '<div class="t"><b>'+esc(it.text)+'</b><small>'+(late?"Overdue · ":"")+esc(fmt(it.at))+(repName[it.rep]||"")+(it.cal?" · 📅 in calendar":"")+'</small></div>'+
+  (it.done?"":'<button class="cal" aria-label="Add to phone calendar">📅</button>')+
+  '<button class="del" aria-label="Delete">×</button></li>';
+}
+function render(){
+  var up=items.filter(function(i){return !i.done}).sort(function(a,b){return a.at-b.at});
+  var dn=items.filter(function(i){return i.done}).sort(function(a,b){return b.at-a.at});
+  $("up").innerHTML=up.length?up.map(row).join(""):'<li class="empty">Nothing coming up. Add one above.</li>';
+  $("dn").innerHTML=dn.length?dn.map(row).join(""):'<li class="empty">Nothing finished yet.</li>';
+  var today=up.filter(function(i){return ymd(new Date(i.at))===ymd(new Date())}).length;
+  var late=up.filter(function(i){return i.at<Date.now()}).length;
+  $("counts").innerHTML='<span>'+today+' today</span><span>'+up.length+' upcoming</span>'+(late?'<span>'+late+' overdue</span>':"");
+  $("clear").style.display=dn.length?"":"none";
+}
+function tick(){
+  var n=new Date();
+  $("now").textContent=n.toLocaleDateString([], {weekday:"long",day:"numeric",month:"long"})+" · "+n.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  if(!ringing){
+    var due=items.find(function(i){return !i.done&&!i.rang&&i.at<=Date.now()});
+    if(due)ring(due);
+  }
+}
+function beep(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.35,0.7].forEach(function(s){var o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001,ac.currentTime+s);g.gain.exponentialRampToValueAtTime(0.3,ac.currentTime+s+0.02);g.gain.exponentialRampToValueAtTime(0.0001,ac.currentTime+s+0.3);
+      o.start(ac.currentTime+s);o.stop(ac.currentTime+s+0.32)});
+  }catch(e){}
+}
+var canSpeak="speechSynthesis" in window;
+if(canSpeak)$("voiceRow").hidden=false;
+function speak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang="en-IN";u.rate=0.9;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function ring(it){
+  ringing=it.id;it.rang=true;save();
+  $("alertText").textContent="⏰ "+it.text;
+  $("alert").classList.add("on");beep();
+  if(canSpeak&&$("speakOn").checked)setTimeout(function(){speak("Reminder: "+it.text)},1200);
+  try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}
+  render();
+}
+function finish(it){
+  if(it.rep){var d=new Date(it.at);do{d.setDate(d.getDate()+(it.rep==="w"?7:1))}while(d.getTime()<=Date.now());it.at=d.getTime();it.rang=false}
+  else it.done=true;
+  save();
+}
+function closeAlert(){try{canSpeak&&speechSynthesis.cancel()}catch(e){}ringing=null;$("alert").classList.remove("on");render();tick()}
+$("dismiss").addEventListener("click",function(){var it=items.find(function(i){return i.id===ringing});if(it)finish(it);closeAlert()});
+$("snooze").addEventListener("click",function(){var it=items.find(function(i){return i.id===ringing});if(it){it.at=Date.now()+600000;it.rang=false;save()}closeAlert()});
+
+/* ---------- Phone calendar ---------- */
+function utc(ts){var d=new Date(ts);return d.getUTCFullYear()+pad(d.getUTCMonth()+1)+pad(d.getUTCDate())+"T"+pad(d.getUTCHours())+pad(d.getUTCMinutes())+"00Z"}
+function icsText(s){return String(s).replace(/\\/g,"\\\\").replace(/;/g,"\\;").replace(/,/g,"\\,").replace(/\n/g,"\\n")}
+function rrule(it){return it.rep==="d"?"FREQ=DAILY":it.rep==="w"?"FREQ=WEEKLY":""}
+function makeIcs(it){
+  var L=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Manish//Reminders//EN","CALSCALE:GREGORIAN","METHOD:PUBLISH",
+    "BEGIN:VEVENT","UID:"+it.id+"@reminders.local","DTSTAMP:"+utc(Date.now()),
+    "DTSTART:"+utc(it.at),"DTEND:"+utc(it.at+15*60000),"SUMMARY:"+icsText(it.text)];
+  if(rrule(it))L.push("RRULE:"+rrule(it));
+  L.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsText(it.text),"TRIGGER:PT0M","END:VALARM","END:VEVENT","END:VCALENDAR");
+  return L.join("\r\n");
+}
+function downloadIcs(it){
+  var blob=new Blob([makeIcs(it)],{type:"text/calendar"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download=(it.text.replace(/[^A-Za-z0-9 _-]/g,"").trim().slice(0,40)||"reminder")+".ics";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},5000);
+}
+function androidIntent(it){
+  var p="intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.item/event;"+
+    "S.title="+encodeURIComponent(it.text)+";"+
+    "l.beginTime="+it.at+";l.endTime="+(it.at+15*60000)+";"+
+    "B.hasAlarm=true;";
+  if(rrule(it))p+="S.rrule="+encodeURIComponent(rrule(it))+";";
+  return p+"end";
+}
+function openCal(it){
+  calItem=it;
+  $("calWhat").textContent=it.text+" — "+fmt(it.at)+(repName[it.rep]||"");
+  $("calBox").classList.add("on");
+}
+function markCal(){if(calItem){calItem.cal=true;save();render()}}
+$("calAndroid").addEventListener("click",function(){if(!calItem)return;markCal();location.href=androidIntent(calItem)});
+$("calIcs").addEventListener("click",function(){if(!calItem)return;markCal();downloadIcs(calItem)});
+$("calClose").addEventListener("click",function(){$("calBox").classList.remove("on");calItem=null});
+$("calBox").addEventListener("click",function(e){if(e.target===$("calBox"))$("calClose").click()});
+
+/* ---------- Form ---------- */
+function setDefault(){var d=new Date(Date.now()+3600000);d.setMinutes(0);$("dt").value=ymd(d);$("tm").value=hm(d)}
+$("quick").addEventListener("click",function(e){
+  var m=e.target.dataset.m;if(!m)return;var d;
+  if(m==="tm"){d=new Date();d.setDate(d.getDate()+1);d.setHours(9,0,0,0)}else d=new Date(Date.now()+m*60000);
+  $("dt").value=ymd(d);$("tm").value=hm(d);
+});
+$("f").addEventListener("submit",function(e){
+  e.preventDefault();
+  var text=$("txt").value.trim();if(!text)return;
+  var a=$("dt").value.split("-").map(Number),b=$("tm").value.split(":").map(Number);
+  var at=new Date(a[0],a[1]-1,a[2],b[0],b[1]).getTime();
+  var it={id:"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),text:text,at:at,rep:$("rep").value,done:false,rang:false,cal:false};
+  items.push(it);save();
+  $("txt").value="";$("rep").value="";setDefault();render();tick();
+  if($("toCal").checked)openCal(it);
+});
+document.addEventListener("click",function(e){
+  if(!ac){try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(x){}}
+  var li=e.target.closest("li[data-id]");if(!li)return;
+  var it=items.find(function(i){return i.id===li.dataset.id});if(!it)return;
+  if(e.target.closest(".chk")){if(it.done){it.done=false;it.rang=it.at<=Date.now();save()}else finish(it);render()}
+  if(e.target.closest(".cal"))openCal(it);
+  if(e.target.closest(".del")){if(confirm("Delete this reminder?\n(If you added it to your phone calendar, delete it there too.)")){items=items.filter(function(i){return i!==it});save();render()}}
+});
+$("clear").addEventListener("click",function(){items=items.filter(function(i){return !i.done});save();render()});
+
+/* ---------- Backup ---------- */
+$("backup").addEventListener("click",function(){
+  var blob=new Blob([JSON.stringify(items,null,1)],{type:"application/json"});
+  var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="reminders-backup-"+ymd(new Date())+".json";
+  document.body.appendChild(a);a.click();a.remove();
+});
+$("restoreBtn").addEventListener("click",function(){$("restore").click()});
+$("restore").addEventListener("change",function(){
+  var f=this.files[0];if(!f)return;var r=new FileReader();
+  r.onload=function(){try{var got=JSON.parse(r.result);if(!Array.isArray(got))throw 0;
+    var ids={};items.forEach(function(i){ids[i.id]=1});got.forEach(function(g){if(g&&g.id&&g.text&&g.at&&!ids[g.id])items.push(g)});
+    save();render();alert("Backup restored.")}catch(e){alert("That file is not a Reminders backup.")}};
+  r.readAsText(f);this.value="";
+});
+
+/* ---------- Voice input (if the phone's browser supports it) ---------- */
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,listening=false;
+var nums={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,fifteen:15,twenty:20,thirty:30,forty:40,"forty-five":45,an:1,a:1,half:0.5};
+function parseSpoken(raw){
+  var s=" "+raw.trim()+" ",d=null,hit=false;
+  function n(x){return isNaN(x)?nums[x.toLowerCase()]:Number(x)}
+  var m=s.match(/\s(?:in|after)\s+(\d+|[a-z-]+)\s*(?:an?\s+)?(minutes?|mins?|hours?|hrs?)\b/i);
+  if(m&&n(m[1])!=null){d=new Date(Date.now()+n(m[1])*(/^h/i.test(m[2])?3600000:60000));s=s.replace(m[0]," ");hit=true}
+  var day=new Date();
+  if(/\stomorrow\b/i.test(s)){day.setDate(day.getDate()+1);s=s.replace(/\s(?:by\s+)?tomorrow\b/i," ");hit=true;if(!d){d=new Date(day);d.setHours(9,0,0,0)}}
+  else if(/\stoday\b/i.test(s)){s=s.replace(/\stoday\b/i," ")}
+  m=s.match(/\s(?:at|by)\s+(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?|o'?clock)?(?=\W)/i)||s.match(/\s(\d{1,2})(?:[:.](\d{2}))?\s*(a\.?m\.?|p\.?m\.?)(?=\W)/i);
+  if(m){
+    var h=+m[1],mi=+(m[2]||0),ap=(m[3]||"").toLowerCase();
+    if(ap.charAt(0)==="p"&&h<12)h+=12;if(ap.charAt(0)==="a"&&h===12)h=0;
+    d=new Date(day);d.setHours(h,mi,0,0);
+    if(!/[ap]/.test(ap)&&h<12&&d<Date.now())d.setHours(h+12);
+    if(d<Date.now())d.setDate(d.getDate()+1);
+    s=s.replace(m[0]," ");hit=true;
+  }
+  var text=s.replace(/\s+/g," ").replace(/^\s*(remind me to|remind me|reminder to)\s+/i,"").trim();
+  return {text:text?text.charAt(0).toUpperCase()+text.slice(1):raw.trim(),d:hit?d:null};
+}
+if(SR){
+  $("mic").hidden=false;$("micHint").hidden=false;
+  $("mic").addEventListener("click",function(){
+    if(listening){try{rec.stop()}catch(e){}return}
+    rec=new SR();rec.lang="en-IN";rec.interimResults=true;rec.continuous=false;
+    rec.onstart=function(){listening=true;$("mic").classList.add("on")};
+    rec.onend=function(){listening=false;$("mic").classList.remove("on")};
+    rec.onerror=function(e){listening=false;$("mic").classList.remove("on");if(e.error==="network")alert("Speaking needs internet on this phone. Please type the reminder instead.")};
+    rec.onresult=function(e){
+      var t="",fin=false;for(var i=0;i<e.results.length;i++){t+=e.results[i][0].transcript;if(e.results[i].isFinal)fin=true}
+      $("txt").value=t;
+      if(fin){var r=parseSpoken(t);$("txt").value=r.text;if(r.d){$("dt").value=ymd(r.d);$("tm").value=hm(r.d)}}
+    };
+    try{rec.start()}catch(e){}
+  });
+}
+
+setDefault();render();tick();setInterval(tick,10000);
+if("serviceWorker" in navigator&&location.protocol==="https:"){navigator.serviceWorker.register("sw.js").catch(function(){})}
+})();
+</script>
+</body>
+</html>
